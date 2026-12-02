@@ -1767,7 +1767,7 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
     Sparseint* Ap = A->p;
     Sparseint* Ai = A->i; 
     std::complex<double>* Ax = A->x;
-    Sparseint* w=(Sparseint*)cs_malloc(m,sizeof(Sparseint));
+    Sparseint* w=(Sparseint*)cs_cl_malloc(m,sizeof(Sparseint));
     std::copy(Cp,Cp+m,w);//need a copy in w
     for (Sparseint j = 0; j < n; j++){
       for (Sparseint p = Ap[j]; p < Ap[j+1]; p++){
@@ -1777,7 +1777,7 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
       }
     }
     cs_cl_spfree(A);
-    cs_free(w);
+    cs_cl_free(w);
     }
     //return A;
   }
@@ -1795,8 +1795,8 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
     Sparseint* Pi = P->i;
     std::complex<double>* Px = P->x;
     //to be thread safe must use a separate counter for nonzeros of P!!!!
-    cs_free(U->i);  U->i=nullptr;
-    cs_free(U->x);  U->x=nullptr;
+    cs_cl_free(U->i);  U->i=nullptr;
+    cs_cl_free(U->x);  U->x=nullptr;
     Sparseint* w = U->p;  U->p=nullptr;
     U->nzmax=0;
     cs_cl_spfree(U); //have hung on to U->p.
@@ -1812,7 +1812,7 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
 	//w[UTi[p]]++;//increment pointer each time we add a value
       }
     }
-    cs_free(w); //finally deallocated old U->p = w
+    cs_cl_free(w); //finally deallocated old U->p = w
     cs_cl_spfree(UTranspose);
   }
 
@@ -1842,8 +1842,8 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
     //Sparseint bnz = Bp [B->n];
     Sparseint* w= new Sparseint[m];
     std::fill(w,w+m,-1);
-    //Sparseint* w = (Sparseint*)cs_calloc (m, sizeof (Sparseint));
-    std::complex<double>* x = new std::complex<double>[m];// (std::complex<double>*)cs_malloc (m, sizeof (std::complex<double>));
+    //Sparseint* w = (Sparseint*)cs_cl_calloc (m, sizeof (Sparseint));
+    std::complex<double>* x = new std::complex<double>[m];// (std::complex<double>*)cs_cl_malloc (m, sizeof (std::complex<double>));
     C = cs_cl_spalloc (m, end-start, nzmax, 1, 0); //we have already figured out the number of nonzeros, so can do the correct allocation now       
     Sparseint* Cp = C->p;
     for (Sparseint j = start; j < end; j++){
@@ -1882,10 +1882,10 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
     }
     Cp [end-start] = nz ;                       /* finalize the last column of C */
     assert(nz==nzmax);
-    //cs_free(w);
+    //cs_cl_free(w);
     delete[] w;
     delete[] x;
-    //cs_free(x);
+    //cs_cl_free(x);
     return C;    
   }
 
@@ -1897,7 +1897,7 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
     Sparseint* ans_col_ptrs_;
     reduce_nz(const cs_cl* lhs,const cs_cl* rhs)  : lhs_(lhs),rhs_(rhs),ans_col_ptrs_(nullptr) {
       nz_=0; //init
-      ans_col_ptrs_=(Sparseint*) cs_malloc(rhs_->n+1,sizeof(Sparseint)); 
+      ans_col_ptrs_=(Sparseint*) cs_cl_malloc(rhs_->n+1,sizeof(Sparseint));
       ans_col_ptrs_[0]=0;
     }
     // splitting constructor required by TBB
@@ -1954,8 +1954,8 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
       ans_->nzmax = ans_col_ptrs[rhs_->n];
       ans_->nz = -1;            
       ans_->p = ans_col_ptrs;
-      ans_->i = (Sparseint*)cs_malloc (ans_->nzmax, sizeof (Sparseint));
-      ans_->x = (std::complex<double>*)cs_malloc (ans_->nzmax, sizeof (std::complex<double>));
+      ans_->i = (Sparseint*)cs_cl_malloc (ans_->nzmax, sizeof (Sparseint));
+      ans_->x = (std::complex<double>*)cs_cl_malloc (ans_->nzmax, sizeof (std::complex<double>));
     }
     reduce_sparse(reduce_sparse& rb, tbb::split) : lhs_(rb.lhs_), rhs_(rb.rhs_),NoSort_(rb.NoSort_),ans_(rb.ans_){
     }
@@ -1981,7 +1981,7 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
 
   Sparseint* allocate_nonzero_totals(const cs_cl* A, const cs_cl* B){
     if (B->p[B->n]==0 || A->p[A->n]==0){ //epmty array!!
-      Sparseint* ans_col_ptrs_=(Sparseint*) cs_malloc(B->n+1,sizeof(Sparseint)); 
+      Sparseint* ans_col_ptrs_=(Sparseint*) cs_cl_malloc(B->n+1,sizeof(Sparseint));
       std::fill(ans_col_ptrs_,ans_col_ptrs_+B->n+1,0.0);
       return ans_col_ptrs_;
     }
@@ -2000,7 +2000,7 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
       }
 #endif
       //std::cout << "NOT THREADED" <<std::endl;
-      Sparseint* ans_col_ptrs_=(Sparseint*) cs_malloc(B->n+1,sizeof(Sparseint)); 
+      Sparseint* ans_col_ptrs_=(Sparseint*) cs_cl_malloc(B->n+1,sizeof(Sparseint));
       ans_col_ptrs_[0]=0;
       Sparseint* Flag = new Sparseint[A->m];
       std::fill(Flag,Flag+A->m,-1);
@@ -2058,7 +2058,7 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
     //first calculate the number of nonzeros in the answer
     Sparseint* col_ptrs=allocate_nonzero_totals(lhs.m_array,rhs.m_array);// col_ptrs[rhs.cols()]=number of non zeros in answer
     if (col_ptrs[rhs.cols()]==0){//empty
-      cs_free(col_ptrs);
+      cs_cl_free(col_ptrs);
       return std::move(SparseMatrix(lhs.rows(),rhs.cols(),1).cheap_finalise());
     }
     else {
@@ -2069,7 +2069,7 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
 	
 	bool swap_and_transpose=NoSort ? 0 : (lhs.nz()+rhs.nz()<col_ptrs[rhs.cols()]);
 	if (swap_and_transpose){
-	  cs_free(col_ptrs); //need the swapped transpose version...
+	  cs_cl_free(col_ptrs); //need the swapped transpose version...
 	  col_ptrs=nullptr;
 	  SparseMatrix lhsTrans(lhs.copy_transpose()); //temp transpose
 	  SparseMatrix rhsTrans(rhs.copy_transpose()); //temp transpose
@@ -2090,7 +2090,7 @@ bool SparseMatrix::fprint(std::ofstream& outfile) const{
 	//std::cout << "NOT THREADED" <<std::endl;
 
 	Sparseint ans_nz=col_ptrs[rhs.cols()];
-	cs_free(col_ptrs);
+	cs_cl_free(col_ptrs);
 
 	bool swap_and_transpose=NoSort ? 0 : (lhs.nz()+rhs.nz()<ans_nz);
 	Sparseint fdim= swap_and_transpose ? rhs.cols() : lhs.rows();
